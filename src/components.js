@@ -1,48 +1,68 @@
 // Pure data structure definitions - no rendering logic
 
-export function VStack({
+export function View({
+  // Layout props
   width,
   height,
-  padding = 0,
-  spacing = 0,
-  align = 'stretch',
-  justify = 'flex-start',
-  style = {}
+  minWidth,
+  minHeight,
+  maxWidth,
+  maxHeight,
+  padding,
+  paddingTop,
+  paddingRight,
+  paddingBottom,
+  paddingLeft,
+  margin,
+  marginTop,
+  marginRight,
+  marginBottom,
+  marginLeft,
+  flex,
+  flexDirection,
+  flexGrow,
+  flexShrink,
+  flexBasis,
+  alignItems,
+  alignSelf,
+  justifyContent,
+  position,
+  top,
+  right,
+  bottom,
+  left,
+  gap,
+
+  // Visual props
+  style = {},
+  onClick
 }, ...children) {
   return {
-    type: 'VStack',
-    props: { width, height, padding, spacing, align, justify, style },
+    type: 'View',
+    props: {
+      width, height, minWidth, minHeight, maxWidth, maxHeight,
+      padding, paddingTop, paddingRight, paddingBottom, paddingLeft,
+      margin, marginTop, marginRight, marginBottom, marginLeft,
+      flex, flexDirection, flexGrow, flexShrink, flexBasis,
+      alignItems, alignSelf, justifyContent,
+      position, top, right, bottom, left, gap,
+      style, onClick
+    },
     children
   };
 }
 
-export function HStack({
-  width,
-  height,
-  padding = 0,
-  spacing = 0,
-  align = 'stretch',
-  justify = 'flex-start',
-  style = {}
-}, ...children) {
-  return {
-    type: 'HStack',
-    props: { width, height, padding, spacing, align, justify, style },
-    children
-  };
+// Convenience wrappers
+export function VStack(props, ...children) {
+  return View({ ...props, flexDirection: 'column' }, ...children);
 }
 
-export function Box({
-  width,
-  height,
-  padding = 0,
-  style = {}
-}, ...children) {
-  return {
-    type: 'Box',
-    props: { width, height, padding, style },
-    children
-  };
+export function HStack(props, ...children) {
+  return View({ ...props, flexDirection: 'row' }, ...children);
+}
+
+export function Box(props, ...children) {
+  return View(props, ...children);
 }
 
 export function Text(text, {

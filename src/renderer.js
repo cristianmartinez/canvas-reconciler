@@ -7,6 +7,7 @@ class LayoutNode {
     this.yogaNode = yogaNode;
     this.component = component;
     this.children = [];
+    this.bounds = null;
   }
 
   addChild(child) {
@@ -18,12 +19,41 @@ class LayoutNode {
     this.yogaNode.calculateLayout(width, height, Yoga.DIRECTION_LTR);
   }
 
+  hitTest(x, y) {
+    if (!this.bounds) return null;
+
+    const { left, top, width, height } = this.bounds;
+
+    if (x >= left && x <= left + width && y >= top && y <= top + height) {
+      // Check children first (they're on top)
+      for (const child of this.children) {
+        const hit = child.hitTest(x, y);
+        if (hit) return hit;
+      }
+
+      // Return this node if it has onClick handler
+      if (this.component.props.onClick) {
+        return this;
+      }
+    }
+
+    return null;
+  }
+
   render(ctx, offsetX = 0, offsetY = 0) {
     const layout = this.yogaNode.getComputedLayout();
     const { style, text, font, color, align, backgroundColor } = this.component.props;
 
     const absoluteX = offsetX + layout.left;
     const absoluteY = offsetY + layout.top;
+
+    // Store bounds for hit testing
+    this.bounds = {
+      left: absoluteX,
+      top: absoluteY,
+      width: layout.width,
+      height: layout.height
+    };
 
     // Draw background
     if (backgroundColor || style?.backgroundColor) {
@@ -64,61 +94,111 @@ function createYogaNode(component) {
   const node = Yoga.Node.create();
   const { props } = component;
 
-  // Common properties
+  // Dimensions
   if (props.width !== undefined) node.setWidth(props.width);
   if (props.height !== undefined) node.setHeight(props.height);
-  if (props.padding !== undefined) node.setPadding(Yoga.EDGE_ALL, props.padding);
+  if (props.minWidth !== undefined) node.setMinWidth(props.minWidth);
+  if (props.minHeight !== undefined) node.setMinHeight(props.minHeight);
+  if (props.maxWidth !== undefined) node.setMaxWidth(props.maxWidth);
+  if (props.maxHeight !== undefined) node.setMaxHeight(props.maxHeight);
 
-  // Type-specific configurations
-  switch (component.type) {
-    case 'VStack':
-      node.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN);
-      configureAlignment(node, props.align, props.justify, true);
-      break;
+  // Padding
+  if (props.padding !== undefined) {
+    node.setPadding(Yoga.EDGE_ALL, props.padding);
+  }
+  if (props.paddingTop !== undefined) node.setPadding(Yoga.EDGE_TOP, props.paddingTop);
+  if (props.paddingRight !== undefined) node.setPadding(Yoga.EDGE_RIGHT, props.paddingRight);
+  if (props.paddingBottom !== undefined) node.setPadding(Yoga.EDGE_BOTTOM, props.paddingBottom);
+  if (props.paddingLeft !== undefined) node.setPadding(Yoga.EDGE_LEFT, props.paddingLeft);
 
-    case 'HStack':
-      node.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);
-      configureAlignment(node, props.align, props.justify, false);
-      break;
+  // Margin
+  if (props.margin !== undefined) {
+    node.setMargin(Yoga.EDGE_ALL, props.margin);
+  }
+  if (props.marginTop !== undefined) node.setMargin(Yoga.EDGE_TOP, props.marginTop);
+  if (props.marginRight !== undefined) node.setMargin(Yoga.EDGE_RIGHT, props.marginRight);
+  if (props.marginBottom !== undefined) node.setMargin(Yoga.EDGE_BOTTOM, props.marginBottom);
+  if (props.marginLeft !== undefined) node.setMargin(Yoga.EDGE_LEFT, props.marginLeft);
 
-    case 'Box':
-      node.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN);
-      break;
+  // Flex
+  if (props.flex !== undefined) node.setFlex(props.flex);
+  if (props.flexGrow !== undefined) node.setFlexGrow(props.flexGrow);
+  if (props.flexShrink !== undefined) node.setFlexShrink(props.flexShrink);
+  if (props.flexBasis !== undefined) node.setFlexBasis(props.flexBasis);
 
-    case 'Text':
-      // Text nodes don't flex by default
-      break;
+  // Flex direction
+  if (props.flexDirection !== undefined) {
+    const directionMap = {
+      'column': Yoga.FLEX_DIRECTION_COLUMN,
+      'row': Yoga.FLEX_DIRECTION_ROW,
+      'column-reverse': Yoga.FLEX_DIRECTION_COLUMN_REVERSE,
+      'row-reverse': Yoga.FLEX_DIRECTION_ROW_REVERSE
+    };
+    node.setFlexDirection(directionMap[props.flexDirection] || Yoga.FLEX_DIRECTION_ROW);
+  }
 
-    case 'Spacer':
-      node.setFlexGrow(1);
-      node.setFlexShrink(1);
-      break;
+  // Alignment
+  if (props.alignItems !== undefined) {
+    const alignMap = {
+      'flex-start': Yoga.ALIGN_FLEX_START,
+      'center': Yoga.ALIGN_CENTER,
+      'flex-end': Yoga.ALIGN_FLEX_END,
+      'stretch': Yoga.ALIGN_STRETCH,
+      'baseline': Yoga.ALIGN_BASELINE
+    };
+    node.setAlignItems(alignMap[props.alignItems] || Yoga.ALIGN_STRETCH);
+  }
+
+  if (props.alignSelf !== undefined) {
+    const alignMap = {
+      'auto': Yoga.ALIGN_AUTO,
+      'flex-start': Yoga.ALIGN_FLEX_START,
+      'center': Yoga.ALIGN_CENTER,
+      'flex-end': Yoga.ALIGN_FLEX_END,
+      'stretch': Yoga.ALIGN_STRETCH,
+      'baseline': Yoga.ALIGN_BASELINE
+    };
+    node.setAlignSelf(alignMap[props.alignSelf] || Yoga.ALIGN_AUTO);
+  }
+
+  if (props.justifyContent !== undefined) {
+    const justifyMap = {
+      'flex-start': Yoga.JUSTIFY_FLEX_START,
+      'center': Yoga.JUSTIFY_CENTER,
+      'flex-end': Yoga.JUSTIFY_FLEX_END,
+      'space-between': Yoga.JUSTIFY_SPACE_BETWEEN,
+      'space-around': Yoga.JUSTIFY_SPACE_AROUND,
+      'space-evenly': Yoga.JUSTIFY_SPACE_EVENLY
+    };
+    node.setJustifyContent(justifyMap[props.justifyContent] || Yoga.JUSTIFY_FLEX_START);
+  }
+
+  // Position
+  if (props.position !== undefined) {
+    const positionMap = {
+      'relative': Yoga.POSITION_TYPE_RELATIVE,
+      'absolute': Yoga.POSITION_TYPE_ABSOLUTE
+    };
+    node.setPositionType(positionMap[props.position] || Yoga.POSITION_TYPE_RELATIVE);
+  }
+
+  if (props.top !== undefined) node.setPosition(Yoga.EDGE_TOP, props.top);
+  if (props.right !== undefined) node.setPosition(Yoga.EDGE_RIGHT, props.right);
+  if (props.bottom !== undefined) node.setPosition(Yoga.EDGE_BOTTOM, props.bottom);
+  if (props.left !== undefined) node.setPosition(Yoga.EDGE_LEFT, props.left);
+
+  // Gap
+  if (props.gap !== undefined) {
+    node.setGap(Yoga.GUTTER_ALL, props.gap);
+  }
+
+  // Spacer special case
+  if (component.type === 'Spacer') {
+    node.setFlexGrow(1);
+    node.setFlexShrink(1);
   }
 
   return node;
-}
-
-function configureAlignment(node, align, justify, isVertical) {
-  // Alignment
-  const alignMap = {
-    'leading': Yoga.ALIGN_FLEX_START,
-    'center': Yoga.ALIGN_CENTER,
-    'trailing': Yoga.ALIGN_FLEX_END,
-    'stretch': Yoga.ALIGN_STRETCH,
-    'top': Yoga.ALIGN_FLEX_START,
-    'bottom': Yoga.ALIGN_FLEX_END
-  };
-  node.setAlignItems(alignMap[align] || Yoga.ALIGN_STRETCH);
-
-  // Justify
-  const justifyMap = {
-    'flex-start': Yoga.JUSTIFY_FLEX_START,
-    'center': Yoga.JUSTIFY_CENTER,
-    'flex-end': Yoga.JUSTIFY_FLEX_END,
-    'space-between': Yoga.JUSTIFY_SPACE_BETWEEN,
-    'space-around': Yoga.JUSTIFY_SPACE_AROUND
-  };
-  node.setJustifyContent(justifyMap[justify] || Yoga.JUSTIFY_FLEX_START);
 }
 
 function buildLayoutTree(component) {
@@ -126,18 +206,8 @@ function buildLayoutTree(component) {
   const layoutNode = new LayoutNode(yogaNode, component);
 
   // Process children
-  component.children.forEach((child, index) => {
+  component.children.forEach((child) => {
     const childLayout = buildLayoutTree(child);
-
-    // Apply spacing
-    const isVertical = component.type === 'VStack';
-    const spacing = component.props.spacing || 0;
-
-    if (index > 0 && spacing > 0) {
-      const edge = isVertical ? Yoga.EDGE_TOP : Yoga.EDGE_LEFT;
-      childLayout.yogaNode.setMargin(edge, spacing);
-    }
-
     layoutNode.addChild(childLayout);
   });
 
@@ -145,47 +215,114 @@ function buildLayoutTree(component) {
 }
 
 export class Canvas {
-  constructor(width, height) {
+  constructor(width = null, height = null) {
     this.canvas = document.createElement('canvas');
-    this.width = width;
-    this.height = height;
+    this.fixedWidth = width;
+    this.fixedHeight = height;
+    this.width = width || 800;
+    this.height = height || 600;
+    this.layoutTree = null;
+    this.container = null;
 
     // Get device pixel ratio for retina support
     this.dpr = window.devicePixelRatio || 1;
 
-    // Set display size (css pixels)
-    this.canvas.style.width = width + 'px';
-    this.canvas.style.height = height + 'px';
-
-    // Set actual size in memory (scaled for retina)
-    this.canvas.width = width * this.dpr;
-    this.canvas.height = height * this.dpr;
-
     this.ctx = this.canvas.getContext('2d');
 
-    // Scale context to match device pixel ratio
+    // Setup click handling
+    this.canvas.addEventListener('click', (e) => {
+      if (!this.layoutTree) return;
+
+      const rect = this.canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      const hit = this.layoutTree.hitTest(x, y);
+      if (hit && hit.component.props.onClick) {
+        hit.component.props.onClick(e);
+      }
+    });
+  }
+
+  updateSize() {
+    if (this.fixedWidth && this.fixedHeight) {
+      this.width = this.fixedWidth;
+      this.height = this.fixedHeight;
+    } else if (this.container) {
+      const rect = this.container.getBoundingClientRect();
+      this.width = this.fixedWidth || rect.width;
+      this.height = this.fixedHeight || rect.height;
+    }
+
+    // Set display size (css pixels)
+    this.canvas.style.width = this.width + 'px';
+    this.canvas.style.height = this.height + 'px';
+
+    // Set actual size in memory (scaled for retina)
+    this.canvas.width = this.width * this.dpr;
+    this.canvas.height = this.height * this.dpr;
+
+    // Reset scale after canvas resize
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.scale(this.dpr, this.dpr);
   }
 
   mount(element) {
+    this.container = element;
     element.appendChild(this.canvas);
+
+    // Make container fluid if no fixed dimensions
+    if (!this.fixedWidth || !this.fixedHeight) {
+      element.style.width = element.style.width || '100%';
+      element.style.height = element.style.height || '100vh';
+    }
+
+    // Initial size
+    this.updateSize();
+
+    // Resize observer for fluid sizing
+    if (!this.fixedWidth || !this.fixedHeight) {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.updateSize();
+        if (this.currentComponentTree) {
+          this.render(this.currentComponentTree);
+        }
+      });
+      this.resizeObserver.observe(element);
+    }
   }
 
   render(componentTree) {
+    // Store component tree for re-renders on resize
+    this.currentComponentTree = componentTree;
+
     // Clear canvas
     this.ctx.fillStyle = '#fff';
     this.ctx.fillRect(0, 0, this.width, this.height);
 
+    // Free previous layout tree
+    if (this.layoutTree) {
+      this.layoutTree.free();
+    }
+
     // Build layout tree from component tree
-    const layoutTree = buildLayoutTree(componentTree);
+    this.layoutTree = buildLayoutTree(componentTree);
 
     // Calculate layout
-    layoutTree.calculateLayout(this.width, this.height);
+    this.layoutTree.calculateLayout(this.width, this.height);
 
     // Render
-    layoutTree.render(this.ctx);
+    this.layoutTree.render(this.ctx);
 
     // Cleanup
-    return () => layoutTree.free();
+    return () => {
+      if (this.layoutTree) {
+        this.layoutTree.free();
+        this.layoutTree = null;
+      }
+      if (this.resizeObserver) {
+        this.resizeObserver.disconnect();
+      }
+    };
   }
 }
