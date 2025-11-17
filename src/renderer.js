@@ -75,9 +75,25 @@ class LayoutNode {
       ctx.textAlign = align || 'left';
       ctx.textBaseline = 'middle';
 
-      const textX = absoluteX + (align === 'center' ? layout.width / 2 : 10);
+      // Use actual padding from props instead of hardcoded value
+      const padding = this.component.props.padding || 0;
+      let textX;
+      if (align === 'center') {
+        textX = absoluteX + layout.width / 2;
+      } else if (align === 'right') {
+        textX = absoluteX + layout.width - padding;
+      } else {
+        textX = absoluteX + padding;
+      }
       const textY = absoluteY + layout.height / 2;
       ctx.fillText(text, textX, textY);
+
+      // Debug lines for text components
+      if (this.component.type === 'Text' || this.component.type === 'Button') {
+        ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(absoluteX, absoluteY, layout.width, layout.height);
+      }
     }
 
     // Render children with accumulated offset
@@ -93,6 +109,22 @@ class LayoutNode {
 function createYogaNode(component) {
   const node = Yoga.Node.create();
   const { props } = component;
+
+  // Auto-calculate width for text/button components if not specified
+  if ((component.type === 'Text' || component.type === 'Button') && props.width === undefined && props.text) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.font = props.font || '16px sans-serif';
+    const textWidth = ctx.measureText(props.text).width;
+
+    // Calculate total padding (left + right)
+    const paddingLeft = props.paddingLeft ?? props.padding ?? 0;
+    const paddingRight = props.paddingRight ?? props.padding ?? 0;
+    const totalPadding = paddingLeft + paddingRight;
+
+    // Set width to text width plus padding
+    node.setWidth(textWidth + totalPadding);
+  }
 
   // Dimensions
   if (props.width !== undefined) node.setWidth(props.width);
@@ -134,7 +166,10 @@ function createYogaNode(component) {
       'column-reverse': Yoga.FLEX_DIRECTION_COLUMN_REVERSE,
       'row-reverse': Yoga.FLEX_DIRECTION_ROW_REVERSE
     };
-    node.setFlexDirection(directionMap[props.flexDirection] || Yoga.FLEX_DIRECTION_ROW);
+    const direction = directionMap[props.flexDirection] !== undefined
+      ? directionMap[props.flexDirection]
+      : Yoga.FLEX_DIRECTION_ROW;
+    node.setFlexDirection(direction);
   }
 
   // Alignment

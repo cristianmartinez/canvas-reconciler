@@ -88,3 +88,29 @@ export function Spacer() {
     children: []
   };
 }
+
+export function Button(text, {
+  width,
+  height,
+  padding = 12,
+  font = '16px sans-serif',
+  color = '#fff',
+  backgroundColor = '#007AFF',
+  borderColor,
+  borderWidth = 0,
+  onClick
+} = {}) {
+  return View(
+    {
+      width,
+      height,
+      padding,
+      backgroundColor,
+      alignItems: 'center',
+      justifyContent: 'center',
+      onClick,
+      style: { backgroundColor, borderColor, borderWidth }
+    },
+    Text(text, { font, color, padding: 0, align: 'center' })
+  );
+}
