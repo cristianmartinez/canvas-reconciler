@@ -13,6 +13,8 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "react": "^18.3.1",
+    "react-reconciler": "^0.29.0",
     "yoga-layout": "^3.2.1"
   },
   "devDependencies": {

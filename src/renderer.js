@@ -2,7 +2,7 @@ import Yoga from 'yoga-layout';
 
 // Renderer - converts component tree to Yoga layout and renders to canvas
 
-class LayoutNode {
+export class LayoutNode {
   constructor(yogaNode, component) {
     this.yogaNode = yogaNode;
     this.component = component;
@@ -106,7 +106,7 @@ class LayoutNode {
   }
 }
 
-function createYogaNode(component) {
+export function createYogaNode(component) {
   const node = Yoga.Node.create();
   const { props } = component;
 
